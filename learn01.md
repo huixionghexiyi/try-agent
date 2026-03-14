@@ -266,6 +266,11 @@ try-agent/
 │   └── agent_tools_demo.py # Agent 工具演示
 ├── 05_agents/
 │   └── simple_agent.py     # 简单 Agent
+├── 06_memory/
+│   ├── 01_memory_intro.py       # Memory 入门
+│   ├── 02_memory_types.py       # 记忆类型对比
+│   ├── 03_memory_with_chain.py # 与 Chain/Agent 结合
+│   └── 04_langgraph_memory.py # LangGraph 记忆管理
 ├── mcp_demo/
 │   ├── file_mcp_server.py  # MCP Server 实现
 │   └── test_mcp.py         # MCP 交互测试
@@ -345,7 +350,86 @@ prompt = """
 - [x] 使用 LangChain 的 Agent 抽象
 - [x] 实现自定义工具
 - [x] 实现会话控制工具（退出工具）
-- [ ] 学习 ReAct 模式
+- [x] 学习 ReAct 模式
 - [ ] 了解 Function Calling 最佳实践
-- [ ] 实现 RAG（检索增强生成）
+- [x] 实现 RAG（检索增强生成）
 - [ ] 多工具协作场景
+- [x] **学习 Memory 模块**
+- [ ] 学习多 Agent 协作
+
+---
+
+## 10. Memory（记忆）模块
+
+> LLM 是无状态的，每次调用都需要传入完整的对话历史。Memory 的作用是自动管理这些历史消息。
+
+### 10.1 核心实现方式
+
+```python
+from langchain_core.prompts import ChatPromptTemplate, MessagesPlaceholder
+from langchain_core.chat_history import InMemoryChatMessageHistory
+from langchain_core.runnables.history import RunnableWithMessageHistory
+
+# 带历史占位符的提示词模板
+prompt = ChatPromptTemplate.from_messages([
+    ("system", "你是助手"),
+    MessagesPlaceholder(variable_name="chat_history"),
+    ("human", "{input}"),
+])
+
+chain = prompt | llm
+
+# 会话存储
+session_stores = {}
+
+def get_session_history(session_id: str):
+    if session_id not in session_stores:
+        session_stores[session_id] = InMemoryChatMessageHistory()
+    return session_stores[session_id]
+
+# 包装为带历史管理的链
+chain_with_history = RunnableWithMessageHistory(
+    chain,
+    get_session_history,
+    input_messages_key="input",
+    history_messages_key="chat_history",
+)
+
+# 调用
+config = {"configurable": {"session_id": "user_001"}}
+response = chain_with_history.invoke({"input": "你好"}, config=config)
+```
+
+### 10.2 记忆类型对比
+
+| 类型 | 特点 | 适用场景 |
+|------|------|---------|
+| 完整缓冲 | 保留所有历史 | 短对话 |
+| 滑动窗口 | 只保留最近 k 轮 | 长对话 |
+| Token 限制 | 按 token 数量控制 | 成本敏感 |
+| 总结型 | LLM 总结历史 | 超长对话 |
+
+### 10.3 LangGraph 中的 Memory
+
+```python
+from langgraph.checkpoint.memory import MemorySaver
+from langgraph.graph import START, MessagesState, StateGraph
+
+# 使用 checkpointer 保存状态
+checkpointer = MemorySaver()
+
+# 编译时传入 checkpointer
+app = workflow.compile(checkpointer=checkpointer)
+
+# 通过 thread_id 区分会话
+config = {"configurable": {"thread_id": "session_001"}}
+result = app.invoke({"messages": [...]}, config=config)
+```
+
+### 10.4 Memory 要点
+
+1. **LLM 无状态** - 必须手动传入历史或使用 Memory 组件
+2. **session_id 隔离** - 不同会话的记忆互不影响
+3. **Token 控制** - 长对话需要限制历史长度
+4. **持久化** - 生产环境用数据库/Redis
+5. **LangGraph checkpointer** - 新架构的推荐方式

@@ -5,10 +5,11 @@ Chain 是 LangChain 的核心概念，将多个组件串联起来形成处理流
 """
 
 import os
+
 from dotenv import load_dotenv
-from langchain_openai import ChatOpenAI
-from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.output_parsers import StrOutputParser
+from langchain_core.prompts import ChatPromptTemplate
+from langchain_openai import ChatOpenAI
 
 load_dotenv()
 
@@ -24,6 +25,7 @@ def get_llm(model: str = "glm-4-flash", temperature: float = 0):
 
 
 # ==================== 1. 最简单的链 ====================
+
 
 def demo_simple_chain():
     """最简单的链：Prompt | LLM | OutputParser"""
@@ -46,6 +48,7 @@ def demo_simple_chain():
 
 
 # ==================== 2. 理解链的本质 ====================
+
 
 def demo_chain_essence():
     """理解链的本质：Runnable 序列"""
@@ -93,6 +96,7 @@ def demo_chain_essence():
 
 # ==================== 3. 带 System Prompt 的链 ====================
 
+
 def demo_chain_with_system():
     """带系统提示词的链"""
 
@@ -100,10 +104,15 @@ def demo_chain_with_system():
     print("3. 带 System Prompt 的链")
     print("=" * 60)
 
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", "你是一个专业的翻译官，将用户输入翻译成{target_lang}。只输出翻译结果，不要解释。"),
-        ("human", "{text}"),
-    ])
+    prompt = ChatPromptTemplate.from_messages(
+        [
+            (
+                "system",
+                "你是一个专业的翻译官，将用户输入翻译成{target_lang}。只输出翻译结果，不要解释。",
+            ),
+            ("human", "{text}"),
+        ]
+    )
 
     model = get_llm()
     parser = StrOutputParser()
@@ -120,6 +129,7 @@ def demo_chain_with_system():
 
 # ==================== 4. 链的复用 ====================
 
+
 def demo_chain_reuse():
     """链的复用"""
 
@@ -129,10 +139,12 @@ def demo_chain_reuse():
 
     # 定义一个可复用的翻译链
     def create_translation_chain(target_lang: str):
-        prompt = ChatPromptTemplate.from_messages([
-            ("system", f"你是翻译官，将输入翻译成{target_lang}。只输出翻译结果。"),
-            ("human", "{text}"),
-        ])
+        prompt = ChatPromptTemplate.from_messages(
+            [
+                ("system", f"你是翻译官，将输入翻译成{target_lang}。只输出翻译结果。"),
+                ("human", "{text}"),
+            ]
+        )
         return prompt | get_llm() | StrOutputParser()
 
     # 创建不同语言的翻译链
@@ -147,6 +159,7 @@ def demo_chain_reuse():
 
 
 # ==================== 5. 流式输出 ====================
+
 
 def demo_stream_chain():
     """链的流式输出"""
