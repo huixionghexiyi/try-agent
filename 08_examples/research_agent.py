@@ -8,8 +8,7 @@ import os
 from dotenv import load_dotenv
 from langchain_openai import ChatOpenAI
 from langchain_core.tools import tool
-from langchain.agents import create_tool_calling_agent, AgentExecutor
-from langchain_core.prompts import ChatPromptTemplate
+from langchain.agents import create_agent
 
 load_dotenv()
 
@@ -77,16 +76,16 @@ def create_research_agent():
     llm = get_llm(model="glm-4-flash")
     tools = [search_duckduckgo, save_to_file]
 
-    prompt = ChatPromptTemplate.from_messages([
-        ("system", """你是一个专业的研究助手。
+    # 新版 LangChain 使用 create_agent 并指定系统提示
+    agent = create_agent(
+        model=llm,
+        tools=tools,
+        system_prompt="""你是一个专业的研究助手。
 你可以搜索网络获取最新信息，并对信息进行分析总结。
-回答要结构化，使用 Markdown 格式。"""),
-        ("human", "{input}"),
-        ("placeholder", "{agent_scratchpad}"),
-    ])
+回答要结构化，使用 Markdown 格式。"""
+    )
 
-    agent = create_tool_calling_agent(llm, tools, prompt)
-    return AgentExecutor(agent=agent, tools=tools, verbose=True, max_iterations=5)
+    return agent
 
 
 def research(topic: str):
@@ -94,9 +93,16 @@ def research(topic: str):
     agent = create_research_agent()
 
     query = f"请搜索并总结关于 '{topic}' 的最新信息，包括主要观点和发展趋势。"
-    result = agent.invoke({"input": query})
 
-    return result['output']
+    # 新版 LangChain 使用 messages 格式
+    result = agent.invoke({
+        "messages": [
+            {"role": "user", "content": query}
+        ]
+    })
+
+    # 返回最后一条消息的内容
+    return result["messages"][-1].content
 
 
 if __name__ == "__main__":
